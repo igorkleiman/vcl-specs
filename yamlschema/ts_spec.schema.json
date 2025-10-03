@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Transformation Spec Schema",
+  "type": "object",
+  "required": ["spec_version", "model", "inputs", "columns", "publish"],
+  "properties": {
+    "spec_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "model": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "domain": { "type": "string" },
+        "owner": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "doc": {
+      "type": "object",
+      "description": "Optional documentation section for human-readable context",
+      "properties": {
+        "purpose": { "type": "string" },
+        "assumptions": { "type": "string" },
+        "limitations": { "type": "string" },
+        "notes": { "type": "string" },
+        "lineage_notes": { "type": "string" },
+        "example_query": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "schema", "table"],
+        "properties": {
+          "name": { "type": "string" },
+          "schema": { "type": "string" },
+          "table": { "type": "string" }
+        }
+      }
+    },
+    "joins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["left", "right", "type", "condition"],
+        "properties": {
+          "left": { "type": "string" },
+          "right": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["inner", "left", "right", "full"]
+          },
+          "condition": { "type": "string" }
+        }
+      }
+    },
+    "filters": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "expr", "dtype"],
+        "properties": {
+          "name": { "type": "string" },
+          "expr": { "type": "string" },
+          "dtype": { "type": "string" },
+          "nullable": { "type": "boolean" },
+          "tags": {
+            "type": "array",
+            "items": { "type": ["string", "boolean"] }
+          },
+          "lineage_from": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "dq_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "level", "condition"],
+        "properties": {
+          "id": { "type": "string" },
+          "level": { "type": "string", "enum": ["error", "warn"] },
+          "condition": { "type": "string" }
+        }
+      }
+    },
+    "policies": {
+      "type": "object",
+      "properties": {
+        "column_masks": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "row_filters": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "publish": {
+      "type": "object",
+      "required": ["materialization", "target"],
+      "properties": {
+        "materialization": {
+          "type": "string",
+          "enum": ["view", "table", "incremental"]
+        },
+        "target": {
+          "type": "object",
+          "required": ["schema", "name"],
+          "properties": {
+            "schema": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

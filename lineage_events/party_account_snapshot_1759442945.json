@@ -1,0 +1,67 @@
+{
+  "eventType": "COMPLETE",
+  "eventTime": "2025-10-02T22:09:05.564292Z",
+  "run": {
+    "runId": "8bf67017-4dee-4fc3-b72e-09d835ed13c3"
+  },
+  "job": {
+    "namespace": "edl.vcl",
+    "name": "party_account_snapshot:1.2.0"
+  },
+  "inputs": [
+    {
+      "namespace": "edl",
+      "name": "`global_temp`.`party_core_sat`"
+    },
+    {
+      "namespace": "edl",
+      "name": "`global_temp`.`account_core_sat`"
+    },
+    {
+      "namespace": "edl",
+      "name": "`global_temp`.`party_account_link`"
+    }
+  ],
+  "outputs": [
+    {
+      "namespace": "edl",
+      "name": "`default`.`party_account_snapshot_v1`"
+    }
+  ],
+  "producer": "yourco/ts_runner",
+  "facets": {
+    "columnLineage": {
+      "_producer": "yourco/ts_runner",
+      "_schemaURL": "https://openlineage.io/spec/facets/1-0-0/ColumnLineage.json",
+      "fields": [
+        {
+          "outputColumn": "party_lei",
+          "inputFields": [
+            {
+              "namespace": "edl",
+              "name": "p.lei"
+            }
+          ]
+        },
+        {
+          "outputColumn": "party_res_country",
+          "inputFields": [
+            {
+              "namespace": "edl",
+              "name": "p.country_code"
+            }
+          ]
+        },
+        {
+          "outputColumn": "account_iban",
+          "inputFields": [
+            {
+              "namespace": "edl",
+              "name": "a.iban"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

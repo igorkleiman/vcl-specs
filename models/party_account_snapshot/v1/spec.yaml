@@ -1,0 +1,119 @@
+# models/party_account_snapshot/v1/spec.yaml
+# a single YAML per canonical contract version that defines sources, joins, columns (with expressions), DQ, policy tags, and lineage hints.
+
+spec_version: "1.0"
+model:
+  id: party_account_snapshot
+  version: 1.2.0               # semver; CI blocks breaking change without major bump
+  domain: aml_afc
+  owner:                       "data-gov@unicredit.com"
+  description: >
+    Canonical Party–Account snapshot for AML monitoring (VCL, virtual).
+
+doc:
+  purpose: >
+    Provide a canonical, virtual view of Party–Account relationships to support AML and AFC
+    monitoring use cases (transaction screening, sanctions compliance, suspicious activity reporting).
+  assumptions: >
+    Party and Account entities in HRV contain current records only; relationships in
+    rel_party_account are up-to-date and validated through upstream ingestion processes.
+  limitations: >
+    Only covers active and open accounts. Does not yet include securities instruments or multi-currency aggregation.
+  lineage_notes: >
+    Derived from hrv_party.party_core_sat (LEI, country),
+    hrv_account.account_core_sat (IBAN, currency),
+    and hrv_relationship.party_account_link (relationships).
+  example_query: |
+    SELECT party_lei, account_iban, currency, avg_daily_amount_30d
+    FROM edl.vcl.party_account_snapshot_v1
+    WHERE party_res_country = 'DE'
+    LIMIT 100;
+
+inputs:
+  - name: party_core
+    schema: edl_hrv_schema
+    table: party_core_sat
+  - name: account_core
+    schema: edl_hrv_schema
+    table: account_core_sat
+  - name: rel_party_account
+    schema: edl_hrv_schema
+    table: party_account_link
+
+joins:
+  - left: rel_party_account as r
+    right: party_core as p
+    type: left
+    condition: "r.party_hid = p.party_hid and r.is_current = true"
+  - left: r
+    right: account_core as a
+    type: left
+    condition: "r.account_hid = a.account_hid and a.is_current = true"
+
+filters:
+  - "p.is_current = true"
+  - "a.account_status in ('OPEN','ACTIVE')"
+  - "r.is_current = true"
+  - "p.is_current = true"
+  - "a.is_current = true"
+  - "a.account_status IN ('OPEN','ACTIVE')"
+
+columns:
+  - name: party_lei
+    expr: "p.lei"                  # ISO 17442
+    dtype: "string"
+    nullable: true
+    tags: [ID, ISO17442, PII_INDIRECT:false]
+    lineage_from: ["p.lei"]
+
+  - name: party_res_country
+    expr: "p.country_code"
+    dtype: "string"
+    tags: [ISO3166_1, GEO]
+    lineage_from: ["p.country_code"]
+
+  - name: account_iban
+    expr: "a.iban"                 # ISO 13616
+    dtype: "string"
+    tags: [ID, ISO13616, PII_SENSITIVE:true, MASK:iban_last4]
+    lineage_from: ["a.iban"]
+
+  - name: currency
+    expr: "a.ccy"                  # ISO 4217
+    dtype: "string"
+    tags: [ISO4217]
+
+  - name: avg_daily_amount_30d
+    expr: "macros.mavg_amount(a.account_hid, 30)"   # macro/UDF reference
+    dtype: "decimal(18,2)"
+    tags: [DERIVED, AML_SIGNAL]
+
+  - name: asof_business_date
+    expr: "macros.asof_business_date()"
+    dtype: "date"
+
+  - name: asof_system_ts
+    expr: "current_timestamp()"
+    dtype: "timestamp"
+
+dq_rules:
+  - id: RULE_LEI_FORMAT
+    level: error
+    condition: "party_lei is null or length(party_lei) in (18,20)"   # simple guard
+  - id: RULE_IBAN_SHAPE
+    level: warn
+    condition: "account_iban rlike '^[A-Z]{2}[0-9A-Z]{13,32}$'"
+  - id: all_current
+    level: warn
+    condition: "r.is_current = true AND p.is_current = true AND a.is_current = true"
+
+policies:
+  column_masks:
+    account_iban: "mask_iban_last4"    # implemented as Spark SQL expr or UDF
+  row_filters: []
+
+publish:
+  materialization: view      # VCL is virtual; view over HRV; AT/FDM will materialize if needed
+  target:
+    schema: edl_vcl
+    name: party_account_snapshot_v1
